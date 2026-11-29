@@ -36,10 +36,24 @@ jobs:
             exit 1
           fi
 
+      - name: Accept Android SDK Licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -d "$ANDROID_HOME/cmdline-tools" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Detect Android Project Directory
+        run: |
+          if [ -f "android-app/build.gradle.kts" ]; then
+            echo "ANDROID_PROJECT_DIR=android-app" >> "$GITHUB_ENV"
+          else
+            echo "ANDROID_PROJECT_DIR=." >> "$GITHUB_ENV"
+          fi
 
       - name: Ensure Debug Keystore Exists
         run: |
@@ -59,26 +73,26 @@ jobs:
           fi
 
       - name: Build Debug APK
-        working-directory: android-app
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: gradle :app:assembleDebug --stacktrace --no-daemon
+        run: |
+          gradle -p "${ANDROID_PROJECT_DIR}" :app:assembleDebug --stacktrace --no-daemon
 
       - name: Verify Debug APK Output
-        working-directory: android-app
         run: |
-          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          APK_PATH="${ANDROID_PROJECT_DIR}/app/build/outputs/apk/debug/app-debug.apk"
           if [ ! -f "$APK_PATH" ] || [ ! -s "$APK_PATH" ]; then
             echo "Error: $APK_PATH does not exist or is empty."
             exit 1
           fi
+          echo "APK_PATH=${APK_PATH}" >> "$GITHUB_ENV"
           ls -lh "$APK_PATH"
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
-          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.APK_PATH }}
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -94,7 +108,7 @@ jobs:
           echo "RELEASE_APK=${RELEASE_APK}" >> "$GITHUB_ENV"
           echo "TAG_NAME=${TAG_NAME}" >> "$GITHUB_ENV"
 
-          cp android-app/app/build/outputs/apk/debug/app-debug.apk "${RELEASE_APK}"
+          cp "${APK_PATH}" "${RELEASE_APK}"
 
           RELEASE_URL=$(gh release create "${TAG_NAME}" "${RELEASE_APK}" \
             --title "Debug Build #${GITHUB_RUN_NUMBER}" \

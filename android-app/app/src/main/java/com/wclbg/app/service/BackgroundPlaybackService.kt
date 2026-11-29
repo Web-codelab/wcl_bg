@@ -21,7 +21,6 @@ import android.support.v4.media.session.PlaybackStateCompat
 import androidx.core.app.NotificationCompat
 import androidx.media.app.NotificationCompat.MediaStyle
 import androidx.media.session.MediaButtonReceiver
-import com.wclbg.app.R
 import com.wclbg.app.ui.MainActivity
 
 class BackgroundPlaybackService : Service() {
@@ -43,6 +42,8 @@ class BackgroundPlaybackService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
+    private var notificationManager: NotificationManager? = null
+    private var isForegroundStarted = false
 
     var transportListener: TransportListener? = null
 
@@ -54,6 +55,7 @@ class BackgroundPlaybackService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         createNotificationChannel()
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
@@ -111,6 +113,11 @@ class BackgroundPlaybackService : Service() {
                 transportListener?.onRemotePause()
                 stopForegroundService()
             }
+            else -> {
+                if (!isForegroundStarted) {
+                    promoteToForeground(buildNotification())
+                }
+            }
         }
         return START_STICKY
     }
@@ -122,6 +129,7 @@ class BackgroundPlaybackService : Service() {
         positionMs: Long,
         durationMs: Long
     ) {
+        val stateChanged = (currentTitle != title) || (isPlaying != playing)
         currentTitle = title
         currentArtist = artist
         isPlaying = playing
@@ -131,7 +139,7 @@ class BackgroundPlaybackService : Service() {
         if (playing) {
             requestAudioFocus()
             if (wakeLock?.isHeld == false) {
-                wakeLock?.acquire(6 * 60 * 60 * 1000L) // Up to 6h safety cap
+                wakeLock?.acquire(6 * 60 * 60 * 1000L)
             }
         } else {
             if (wakeLock?.isHeld == true) {
@@ -165,6 +173,14 @@ class BackgroundPlaybackService : Service() {
         )
 
         val notification = buildNotification()
+        if (!isForegroundStarted) {
+            promoteToForeground(notification)
+        } else if (stateChanged) {
+            notificationManager?.notify(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun promoteToForeground(notification: Notification) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -174,6 +190,7 @@ class BackgroundPlaybackService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        isForegroundStarted = true
     }
 
     private fun buildNotification(): Notification {
@@ -248,6 +265,7 @@ class BackgroundPlaybackService : Service() {
     }
 
     private fun stopForegroundService() {
+        isForegroundStarted = false
         if (wakeLock?.isHeld == true) {
             wakeLock?.release()
         }
@@ -257,7 +275,6 @@ class BackgroundPlaybackService : Service() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = getSystemService(NotificationManager::class.java)
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "WCl BG PLAY Background Audio",
@@ -266,11 +283,12 @@ class BackgroundPlaybackService : Service() {
                 description = "Lock-screen and background playback controls"
                 setShowBadge(false)
             }
-            manager.createNotificationChannel(channel)
+            notificationManager?.createNotificationChannel(channel)
         }
     }
 
     override fun onDestroy() {
+        isForegroundStarted = false
         if (wakeLock?.isHeld == true) {
             wakeLock?.release()
         }

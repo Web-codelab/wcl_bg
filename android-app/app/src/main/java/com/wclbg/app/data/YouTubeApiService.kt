@@ -8,6 +8,7 @@ import com.wclbg.app.BuildConfig
 import com.wclbg.app.model.SongTrack
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import retrofit2.HttpException
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
@@ -117,7 +118,7 @@ class YouTubeRepository(context: Context) {
         val key = BuildConfig.YOUTUBE_API_KEY.trim()
         if (!isApiKeyConfigured()) {
             return Result.failure(
-                IllegalStateException("YOUTUBE_API_KEY missing in local.properties")
+                IllegalStateException("YOUTUBE_API_KEY is not configured in GitHub Secrets or local.properties")
             )
         }
         return try {
@@ -150,6 +151,11 @@ class YouTubeRepository(context: Context) {
                 )
             }
             Result.success(tracks)
+        } catch (e: HttpException) {
+            val rawErr = runCatching { e.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+            val cleanMsg = Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(rawErr)?.groupValues?.get(1)
+                ?: "YouTube API HTTP ${e.code()}"
+            Result.failure(IllegalStateException(cleanMsg))
         } catch (e: Exception) {
             Result.failure(e)
         }

@@ -79,6 +79,7 @@ import coil.compose.AsyncImage
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 import com.wclbg.app.model.SongTrack
 import com.wclbg.app.service.BackgroundPlaybackService
@@ -91,6 +92,7 @@ class MainActivity : ComponentActivity(), BackgroundPlaybackService.TransportLis
 
     private val viewModel: PlayerViewModel by viewModels()
     private var youTubePlayer: YouTubePlayer? = null
+    private var youTubePlayerViewRef: YouTubePlayerView? = null
     private var playbackService: BackgroundPlaybackService? = null
     private var serviceBound = false
 
@@ -127,12 +129,21 @@ class MainActivity : ComponentActivity(), BackgroundPlaybackService.TransportLis
                 val state by viewModel.uiState.collectAsState()
                 RequestNotificationPermissionOnce()
 
-                // Sync MediaSession foreground notification with player state
-                LaunchedEffect(state.currentTrack, state.isPlaying, state.currentSeconds) {
+                // Start Foreground Service only when track/playing state changes (safe on Android 12+)
+                LaunchedEffect(state.currentTrack?.id, state.isPlaying, state.backgroundPlaybackEnabled) {
                     val track = state.currentTrack
-                    if (track != null && state.backgroundPlaybackEnabled) {
+                    if (track != null && state.backgroundPlaybackEnabled && state.isPlaying) {
                         val intent = Intent(this@MainActivity, BackgroundPlaybackService::class.java)
-                        ContextCompat.startForegroundService(this@MainActivity, intent)
+                        runCatching {
+                            ContextCompat.startForegroundService(this@MainActivity, intent)
+                        }
+                    }
+                }
+
+                // Keep MediaSession metadata and progress updated on existing service
+                LaunchedEffect(state.currentTrack, state.isPlaying, state.currentSeconds) {
+                    val track = state.currentTrack ?: return@LaunchedEffect
+                    if (state.backgroundPlaybackEnabled) {
                         playbackService?.updatePlayback(
                             title = track.title,
                             artist = track.channelTitle,
@@ -141,6 +152,10 @@ class MainActivity : ComponentActivity(), BackgroundPlaybackService.TransportLis
                             durationMs = (state.durationSeconds * 1000).toLong()
                         )
                     }
+                }
+
+                LaunchedEffect(state.backgroundPlaybackEnabled) {
+                    youTubePlayerViewRef?.enableBackgroundPlayback(state.backgroundPlaybackEnabled)
                 }
 
                 // Load newly selected track into YouTubePlayer
@@ -172,13 +187,17 @@ class MainActivity : ComponentActivity(), BackgroundPlaybackService.TransportLis
                         AndroidView(
                             factory = { ctx ->
                                 YouTubePlayerView(ctx).apply {
+                                    youTubePlayerViewRef = this
                                     layoutParams = ViewGroup.LayoutParams(
                                         ViewGroup.LayoutParams.MATCH_PARENT,
                                         ViewGroup.LayoutParams.MATCH_PARENT
                                     )
                                     enableAutomaticInitialization = false
-                                    // Critical: allows continuous audio playback when screen is off or app is backgrounded
                                     enableBackgroundPlayback(true)
+
+                                    val options = IFramePlayerOptions.Builder()
+                                        .controls(1)
+                                        .build()
 
                                     initialize(object : AbstractYouTubePlayerListener() {
                                         override fun onReady(player: YouTubePlayer) {
@@ -222,7 +241,7 @@ class MainActivity : ComponentActivity(), BackgroundPlaybackService.TransportLis
                                                 duration
                                             )
                                         }
-                                    })
+                                    }, options)
                                 }
                             },
                             modifier = Modifier
@@ -275,6 +294,8 @@ class MainActivity : ComponentActivity(), BackgroundPlaybackService.TransportLis
     }
 
     override fun onDestroy() {
+        youTubePlayerViewRef?.release()
+        youTubePlayerViewRef = null
         if (serviceBound) {
             playbackService?.transportListener = null
             unbindService(serviceConnection)
@@ -422,7 +443,7 @@ private fun WClBgPlayScreen(
                         .padding(12.dp)
                 ) {
                     Text(
-                        text = "API key pending: Add YOUTUBE_API_KEY in local.properties for keyword search. YouTube URLs/IDs play directly.",
+                        text = "API key pending: Add YOUTUBE_API_KEY secret in GitHub Actions (or android-app/local.properties). YouTube URLs/IDs play directly.",
                         color = Color(0xFFA1A1AA),
                         fontSize = 12.sp
                     )
