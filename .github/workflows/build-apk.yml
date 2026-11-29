@@ -108,10 +108,16 @@ jobs:
           set -euo pipefail
           KEYTOOL_BIN="${JAVA_HOME}/bin/keytool"
           if [ -f "app/wcl-debug.p12" ]; then
-            if "${KEYTOOL_BIN}" -list -keystore app/wcl-debug.p12 -storetype PKCS12 -storepass android >/dev/null 2>&1; then
-              echo "Verified app/wcl-debug.p12 is readable by Java 17 keytool."
+            rm -f /tmp/verify-keystore.p12
+            if "${KEYTOOL_BIN}" -importkeystore \
+              -srckeystore app/wcl-debug.p12 -srcstoretype PKCS12 -srcstorepass android \
+              -destkeystore /tmp/verify-keystore.p12 -deststoretype PKCS12 -deststorepass android \
+              -noprompt >/dev/null 2>&1; then
+              rm -f /tmp/verify-keystore.p12
+              echo "Verified app/wcl-debug.p12 (certificate + private key) is readable by Java 17."
             else
-              echo "::warning::app/wcl-debug.p12 could not be read by Java 17 keytool; falling back to ./debug.keystore for this build."
+              rm -f /tmp/verify-keystore.p12
+              echo "::warning::app/wcl-debug.p12 private key check failed on Java 17; falling back to ./debug.keystore for this build."
               mv app/wcl-debug.p12 app/wcl-debug.p12.bak
             fi
           fi
@@ -121,8 +127,20 @@ jobs:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         shell: bash
         run: |
-          set -o pipefail
-          gradle :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee gradle-build.log
+          set +e
+          gradle :app:assembleDebug --stacktrace --no-daemon > gradle-build.log 2>&1
+          BUILD_EXIT=$?
+          cat gradle-build.log
+          if [ "${BUILD_EXIT}" -ne 0 ]; then
+            ERR_SUMMARY=$(grep -E -A 4 "(What went wrong:|FAILURE:|e: file://|Execution failed for task)" gradle-build.log | head -n 25 | tr '\n' ' ' | sed 's/  */ /g')
+            if [ -n "${ERR_SUMMARY}" ]; then
+              echo "::error::${ERR_SUMMARY}"
+            else
+              TAIL_ERR=$(tail -n 15 gradle-build.log | tr '\n' ' ' | sed 's/  */ /g')
+              echo "::error::Gradle failed: ${TAIL_ERR}"
+            fi
+            exit "${BUILD_EXIT}"
+          fi
 
       - name: Verify debug APK
         shell: bash

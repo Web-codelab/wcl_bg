@@ -102,6 +102,17 @@ class MainActivity : ComponentActivity(), BackgroundPlaybackService.TransportLis
                 transportListener = this@MainActivity
             }
             serviceBound = true
+            val state = viewModel.uiState.value
+            val track = state.currentTrack
+            if (track != null && state.backgroundPlaybackEnabled) {
+                playbackService?.updatePlayback(
+                    title = track.title,
+                    artist = track.channelTitle,
+                    playing = state.isPlaying,
+                    positionMs = (state.currentSeconds * 1000).toLong(),
+                    durationMs = (state.durationSeconds * 1000).toLong()
+                )
+            }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
