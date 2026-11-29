@@ -443,7 +443,7 @@ private fun WClBgPlayScreen(
                         .padding(12.dp)
                 ) {
                     Text(
-                        text = "API key pending: Add YOUTUBE_API_KEY secret in GitHub Actions (or android-app/local.properties). YouTube URLs/IDs play directly.",
+                        text = "API key pending: Add YOUTUBE_API_KEY secret in GitHub Actions (or root local.properties). YouTube URLs/IDs play directly.",
                         color = Color(0xFFA1A1AA),
                         fontSize = 12.sp
                     )

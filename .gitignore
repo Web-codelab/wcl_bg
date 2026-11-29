@@ -10,4 +10,5 @@ local.properties
 **/local.properties
 .gradle/
 **/.gradle/
-android-app/app/build/
+app/build/
+debug.keystore

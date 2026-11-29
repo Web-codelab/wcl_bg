@@ -104,7 +104,7 @@ export const BackgroundGuideView: React.FC<BackgroundGuideViewProps> = ({
         <div className="space-y-3 text-xs leading-relaxed text-zinc-300">
           <div className="rounded-xl border border-zinc-800/80 bg-[#0B0C10] p-4 space-y-2">
             <p className="font-semibold text-zinc-100">
-              Native Kotlin Android App (`android-app/`) Signing Details:
+              Native Kotlin Android App (`app/`) Signing Details:
             </p>
             <div className="space-y-1 text-zinc-400">
               <p>
@@ -120,13 +120,13 @@ export const BackgroundGuideView: React.FC<BackgroundGuideViewProps> = ({
                 </code>
               </p>
               <p className="text-[11px] text-zinc-500">
-                Keystore: android-app/app/wcl-debug.p12 (alias: wcldebug)
+                Keystore: app/wcl-debug.p12 (alias: wcldebug)
               </p>
             </div>
           </div>
 
           <ol className="space-y-2 pl-1 text-zinc-400">
-            <li>1. For the <strong className="text-zinc-200">Android APK</strong> (`android-app/`): restrict your YouTube Data API v3 key to Android apps using Package Name <code className="text-zinc-200">com.wclbg.app</code> and the SHA-1 above, then put the key in <code className="text-zinc-200">android-app/local.properties</code>.</li>
+            <li>1. For the <strong className="text-zinc-200">Android APK</strong>: restrict your YouTube Data API v3 key to Android apps using Package Name <code className="text-zinc-200">com.wclbg.app</code> and the SHA-1 above, then add <code className="text-zinc-200">YOUTUBE_API_KEY</code> in GitHub Actions Secrets (or root <code className="text-zinc-200">local.properties</code>).</li>
             <li>2. For this <strong className="text-zinc-200">Web Preview</strong>: add <code className="text-rose-300">YOUTUBE_API_KEY</code> in Settings &rarr; Secrets (without Android app restriction).</li>
           </ol>
         </div>
