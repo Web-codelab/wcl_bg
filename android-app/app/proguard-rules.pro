@@ -1,0 +1,4 @@
+-keepattributes Signature
+-keepattributes *Annotation*
+-keep class com.wclbg.app.data.** { *; }
+-keep class com.wclbg.app.model.** { *; }

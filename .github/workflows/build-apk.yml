@@ -1,0 +1,118 @@
+name: Build and Publish Debug APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-debug-apk:
+    name: Build Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Temurin Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Verify Java 17+ Active
+        run: |
+          java -version
+          JAVA_MAJOR=$(java -version 2>&1 | awk -F '"' '/version/ {print $2}' | awk -F '.' '{print ($1 == "1" ? $2 : $1)}')
+          echo "Active Java major version: $JAVA_MAJOR"
+          if [ -z "$JAVA_MAJOR" ] || [ "$JAVA_MAJOR" -lt 17 ]; then
+            echo "Error: Java 17 or higher is required."
+            exit 1
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Ensure Debug Keystore Exists
+        run: |
+          if [ ! -f ./debug.keystore ]; then
+            echo "Generating temporary ./debug.keystore..."
+            keytool -genkeypair -v \
+              -keystore ./debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          else
+            echo "Existing ./debug.keystore found."
+          fi
+
+      - name: Build Debug APK
+        working-directory: android-app
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: gradle :app:assembleDebug --stacktrace --no-daemon
+
+      - name: Verify Debug APK Output
+        working-directory: android-app
+        run: |
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ] || [ ! -s "$APK_PATH" ]; then
+            echo "Error: $APK_PATH does not exist or is empty."
+            exit 1
+          fi
+          ls -lh "$APK_PATH"
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        id: publish_release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          REPO_NAME="${GITHUB_REPOSITORY#*/}"
+          RELEASE_APK="${REPO_NAME}-debug-build-${GITHUB_RUN_NUMBER}.apk"
+          TAG_NAME="debug-build-${GITHUB_RUN_NUMBER}"
+
+          echo "RELEASE_APK=${RELEASE_APK}" >> "$GITHUB_ENV"
+          echo "TAG_NAME=${TAG_NAME}" >> "$GITHUB_ENV"
+
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk "${RELEASE_APK}"
+
+          RELEASE_URL=$(gh release create "${TAG_NAME}" "${RELEASE_APK}" \
+            --title "Debug Build #${GITHUB_RUN_NUMBER}" \
+            --notes "Automated debug APK build for WCl BG PLAY (commit ${GITHUB_SHA})." \
+            --latest)
+
+          echo "RELEASE_URL=${RELEASE_URL}" >> "$GITHUB_ENV"
+
+      - name: Print Build & Release Summary
+        if: always()
+        run: |
+          REPO_NAME="${GITHUB_REPOSITORY#*/}"
+          APK_NAME="${RELEASE_APK:-${REPO_NAME}-debug-build-${GITHUB_RUN_NUMBER}.apk}"
+          REL_URL="${RELEASE_URL:-https://github.com/${GITHUB_REPOSITORY}/releases}"
+          {
+            echo "## Android Debug APK Build Summary"
+            echo ""
+            echo "- **APK Filename**: \`${APK_NAME}\`"
+            echo "- **Release URL**: ${REL_URL}"
+            echo "- **Backup Artifact**: \`app-debug-apk\` (uploaded in workflow run artifacts)"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,2 @@
+# Add your YouTube Data API v3 key below inside local.properties (never commit real keys to Git)
+YOUTUBE_API_KEY=YOUR_YOUTUBE_V3_API_KEY_HERE

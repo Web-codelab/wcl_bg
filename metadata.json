@@ -1,0 +1,6 @@
+{
+  "name": "Swara Music",
+  "description": "Search and stream YouTube songs with background playback, lock-screen Media Session controls, and installable PWA support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
