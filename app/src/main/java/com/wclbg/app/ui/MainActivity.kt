@@ -191,10 +191,9 @@ class MainActivity : ComponentActivity(), BackgroundPlaybackService.TransportLis
                                         ViewGroup.LayoutParams.MATCH_PARENT,
                                         ViewGroup.LayoutParams.MATCH_PARENT
                                     )
-                                    enableAutomaticInitialization = false
                                     enableBackgroundPlayback(true)
 
-                                    initialize(object : AbstractYouTubePlayerListener() {
+                                    addYouTubePlayerListener(object : AbstractYouTubePlayerListener() {
                                         override fun onReady(player: YouTubePlayer) {
                                             youTubePlayer = player
                                             viewModel.uiState.value.currentTrack?.let {
@@ -236,7 +235,7 @@ class MainActivity : ComponentActivity(), BackgroundPlaybackService.TransportLis
                                                 duration
                                             )
                                         }
-                                    }, true)
+                                    })
                                 }
                             },
                             modifier = Modifier

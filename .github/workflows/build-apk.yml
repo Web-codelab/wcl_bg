@@ -102,13 +102,27 @@ jobs:
           fi
           echo "Verified temporary debug keystore exists."
 
+      - name: Verify signing keystore compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEYTOOL_BIN="${JAVA_HOME}/bin/keytool"
+          if [ -f "app/wcl-debug.p12" ]; then
+            if "${KEYTOOL_BIN}" -list -keystore app/wcl-debug.p12 -storetype PKCS12 -storepass android >/dev/null 2>&1; then
+              echo "Verified app/wcl-debug.p12 is readable by Java 17 keytool."
+            else
+              echo "::warning::app/wcl-debug.p12 could not be read by Java 17 keytool; falling back to ./debug.keystore for this build."
+              mv app/wcl-debug.p12 app/wcl-debug.p12.bak
+            fi
+          fi
+
       - name: Build debug APK
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         shell: bash
         run: |
-          set -euo pipefail
-          gradle :app:assembleDebug --stacktrace --no-daemon
+          set -o pipefail
+          gradle :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee gradle-build.log
 
       - name: Verify debug APK
         shell: bash
@@ -261,5 +275,12 @@ jobs:
               echo "### Debug APK Build Summary"
               echo ""
               echo "Release publishing was skipped because an earlier build or artifact upload step did not succeed."
+              if [ -f "gradle-build.log" ]; then
+                echo ""
+                echo "#### Last 60 lines of Gradle output"
+                echo '```'
+                tail -n 60 gradle-build.log
+                echo '```'
+              fi
             } >> "${GITHUB_STEP_SUMMARY}"
           fi
