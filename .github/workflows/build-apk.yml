@@ -51,10 +51,25 @@ jobs:
             exit 1
           fi
 
-      - name: Set up Gradle 9.3.1
+      - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.3.1'
+          gradle-version: '8.11.1'
+
+      - name: Setup Android SDK 34
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "${GITHUB_ENV}"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "${GITHUB_ENV}"
+          SDKMANAGER_BIN=$(command -v sdkmanager || find "${SDK_ROOT}" -name sdkmanager -type f 2>/dev/null | head -n1 || true)
+          if [ -z "${SDKMANAGER_BIN}" ] || [ ! -x "${SDKMANAGER_BIN}" ]; then
+            echo "::error::Android sdkmanager not found under ${SDK_ROOT}."
+            exit 1
+          fi
+          yes | "${SDKMANAGER_BIN}" --licenses >/dev/null 2>&1 || true
+          "${SDKMANAGER_BIN}" --install "platforms;android-34" "build-tools;34.0.0" "platform-tools" >/dev/null
 
       - name: Create temporary debug keystore
         shell: bash
@@ -92,11 +107,7 @@ jobs:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         shell: bash
         run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SDKMANAGER_BIN=$(command -v sdkmanager || find "${SDK_ROOT}" -name sdkmanager -type f 2>/dev/null | head -n1 || true)
-          if [ -n "${SDKMANAGER_BIN}" ] && [ -x "${SDKMANAGER_BIN}" ]; then
-            yes | "${SDKMANAGER_BIN}" --licenses >/dev/null 2>&1 || true
-          fi
+          set -euo pipefail
           gradle :app:assembleDebug --stacktrace --no-daemon
 
       - name: Verify debug APK

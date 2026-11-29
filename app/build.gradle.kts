@@ -2,6 +2,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -20,12 +21,12 @@ val youtubeApiKey: String = (
 
 android {
     namespace = "com.wclbg.app"
-    compileSdk = 35
+    compileSdk = 34
 
     defaultConfig {
         applicationId = "com.wclbg.app"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
 
@@ -35,11 +36,19 @@ android {
 
     signingConfigs {
         create("wclDebug") {
-            storeFile = file("wcl-debug.p12")
-            storeType = "PKCS12"
-            storePassword = "android"
-            keyAlias = "wcldebug"
-            keyPassword = "android"
+            val primaryKeystore = file("wcl-debug.p12")
+            if (primaryKeystore.exists()) {
+                storeFile = primaryKeystore
+                storeType = "PKCS12"
+                storePassword = "android"
+                keyAlias = "wcldebug"
+                keyPassword = "android"
+            } else {
+                storeFile = rootProject.file("debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
         }
     }
 
@@ -62,6 +71,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -69,12 +82,12 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
+    implementation("androidx.activity:activity-compose:1.9.2")
 
-    implementation(platform("androidx.compose.bom:2024.11.00"))
+    implementation(platform("androidx.compose.bom:2024.10.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")

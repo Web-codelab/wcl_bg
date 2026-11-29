@@ -79,7 +79,6 @@ import coil.compose.AsyncImage
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 import com.wclbg.app.model.SongTrack
 import com.wclbg.app.service.BackgroundPlaybackService
@@ -195,10 +194,6 @@ class MainActivity : ComponentActivity(), BackgroundPlaybackService.TransportLis
                                     enableAutomaticInitialization = false
                                     enableBackgroundPlayback(true)
 
-                                    val options = IFramePlayerOptions.Builder()
-                                        .controls(1)
-                                        .build()
-
                                     initialize(object : AbstractYouTubePlayerListener() {
                                         override fun onReady(player: YouTubePlayer) {
                                             youTubePlayer = player
@@ -241,7 +236,7 @@ class MainActivity : ComponentActivity(), BackgroundPlaybackService.TransportLis
                                                 duration
                                             )
                                         }
-                                    }, options)
+                                    }, true)
                                 }
                             },
                             modifier = Modifier
