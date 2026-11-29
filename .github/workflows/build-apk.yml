@@ -92,8 +92,10 @@ jobs:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         shell: bash
         run: |
-          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER_BIN=$(command -v sdkmanager || find "${SDK_ROOT}" -name sdkmanager -type f 2>/dev/null | head -n1 || true)
+          if [ -n "${SDKMANAGER_BIN}" ] && [ -x "${SDKMANAGER_BIN}" ]; then
+            yes | "${SDKMANAGER_BIN}" --licenses >/dev/null 2>&1 || true
           fi
           gradle :app:assembleDebug --stacktrace --no-daemon
 
